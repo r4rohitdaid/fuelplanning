@@ -1,7 +1,3 @@
-# Fuelplanning
-Fuel Route Planner - A Django API for planning fuel stops on US road trips
-
-
 # Fuel Route Planner
 
 A Django API that helps drivers decide where to buy fuel on a US road trip. Enter two cities or ZIP codes to get a driving route, an interactive map, and a list of fuel stops with the gallons to buy and estimated cost at each stop.
