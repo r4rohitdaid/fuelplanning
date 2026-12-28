@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ plan.start }} to {{ plan.finish }} | Fuel planner</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f9faf6;color:#143733;font:16px/1.5 system-ui,sans-serif}
+main{display:grid;grid-template-columns:clamp(330px,31vw,480px) 1fr;height:100dvh}
+aside{padding:28px;overflow:auto}h1{font-size:26px;line-height:1.22;margin:12px 0 24px}
+small,footer{font-size:13px;color:#49645e}header{font-size:12px;font-weight:750;letter-spacing:2px;color:#08775a}
+.summary{display:grid;grid-template-columns:1fr 1fr;background:#103e37;color:white;border-radius:14px;padding:18px;gap:14px}
+.summary b{display:block;font-size:21px}.summary span{font-size:13px;color:#c7e8d9}
+article{border-top:1px solid #d0ded5;padding:16px 0}h2{font-size:18px;margin-top:26px}h3{font-size:15px;margin:5px 0}
+p{margin:6px 0;font-size:14px}a{color:#056a55}.badge{background:#fcd269;color:#123d35;border:2px solid #153e36;border-radius:50%;text-align:center;font:bold 14px/26px system-ui}
+#map{background:#dee8e4}footer{margin-top:22px}button{cursor:pointer;border:0;border-radius:6px;padding:7px 10px;color:#065541;background:#d9efe6}
+@media(max-width:740px){main{display:flex;flex-direction:column;height:auto}#map{height:48dvh;order:-1}aside{padding:20px}}
+</style>
+</head>
+<body><main>
+<aside>
+<header>FUEL ROUTE PLANNER</header>
+<h1>{{ plan.start }} &rarr; {{ plan.finish }}</h1>
+<div class="summary">
+<div><span>Fuel purchases</span><b>${{ plan.total_cost_usd|floatformat:2 }}</b></div>
+<div><span>Distance</span><b>{{ plan.distance_miles|floatformat:1 }} mi</b></div>
+<div><span>Gallons bought</span><b>{{ plan.gallons_purchased|floatformat:2 }}</b></div>
+<div><span>Gallons used</span><b>{{ plan.gallons_used|floatformat:2 }}</b></div>
+</div>
+<p>Starts with 50 gallons. Fuel already in the tank is excluded from the cost.</p>
+<h2>Fuel stops ({{ plan.stops|length }})</h2>
+{% for stop in plan.stops %}
+<article>
+<small>Stop {{ forloop.counter }} &middot; Mile {{ stop.mile|floatformat:1 }}</small>
+<h3>{{ stop.name }}</h3>
+<p>{{ stop.address }}, {{ stop.city }}, {{ stop.state }}</p>
+<p>{{ stop.gallons|floatformat:2 }} gal at ${{ stop.price_per_gallon|floatformat:3 }}/gal &middot; <b>${{ stop.cost_usd|floatformat:2 }}</b></p>
+<button data-index="{{ forloop.counter0 }}">Show on map</button>
+</article>
+{% empty %}<p>The starting tank covers the whole trip.</p>{% endfor %}
+<footer>Estimates use the supplied price file and matched stations. Check availability before travel.
+<p>Routing by OSRM &middot; <a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap contributors</a> &middot; <a href="https://www.openstreetmap.org/fixthemap">Fix the map</a> &middot; <a href="https://www.geonames.org/">GeoNames</a> &middot; All The Places</p></footer>
+</aside>
+<div id="map" aria-label="Driving route and fuel stops"></div>
+</main>
+{{ plan|json_script:"trip" }}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const plan = JSON.parse(document.getElementById('trip').textContent);
+const map = L.map('map');
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+ referrerPolicy:'strict-origin',
+ maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+}).addTo(map);
+const path = L.geoJSON(plan.geometry,{style:{color:'#1168b3',weight:5}}).addTo(map);
+map.fitBounds(path.getBounds(),{padding:[35,35]});
+function marker(point,label,title){
+ const text=document.createElement('strong');
+ text.textContent=title;
+ return L.marker(point,{title,icon:L.divIcon({className:'badge',html:String(label),iconSize:[30,30]})}).addTo(map).bindPopup(text);
+}
+const coords=plan.geometry.coordinates;
+marker([...coords[0]].reverse(),'A',plan.start);
+marker([...coords[coords.length-1]].reverse(),'B',plan.finish);
+const pins=plan.stops.map((s,i)=>marker([s.latitude,s.longitude],i+1,s.name+' · '+s.gallons.toFixed(2)+' gal · $'+s.cost_usd.toFixed(2)));
+document.querySelectorAll('button').forEach(button=>button.onclick=()=>{
+ const pin=pins[button.dataset.index];
+ document.getElementById('map').scrollIntoView({block:'nearest'});
+ map.setView(pin.getLatLng(),14);
+ pin.openPopup();
+});
+</script></body></html>

@@ -1,0 +1,13 @@
+.venv/
+.uv-cache/
+.python/
+__pycache__/
+*.py[cod]
+*.sqlite3*
+.env
+data/*
+!data/US.zip
+!data/stations.csv
+!data/latest.json
+*.local.json
+docs
